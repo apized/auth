@@ -2,6 +2,7 @@ package org.apized.auth.api.token;
 
 import io.micronaut.context.annotation.Value;
 import io.micronaut.core.annotation.Introspected;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.MediaType;
@@ -29,6 +30,8 @@ import org.apized.core.error.exception.BadRequestException;
 import org.apized.core.error.exception.ForbiddenException;
 import org.apized.core.error.exception.UnauthorizedException;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +52,9 @@ public class TokenController {
 
   @Inject
   OauthClient oauthClient;
+
+  @Inject
+  OauthStateCookie oauthState;
 
   @Inject
   DBUserResolver userResolver;
@@ -97,23 +103,55 @@ public class TokenController {
     }
   }
 
+  /**
+   * Starts an OAuth flow: mints the callback state, binds it to this browser through a host-only
+   * cookie, and redirects to the provider. Clients must start here instead of building the provider
+   * URL themselves, otherwise the callback arrives with no state to validate and is rejected.
+   */
+  @Get("/oauth/{slug}/authorize")
+  @Operation(
+    operationId = "Oauth authorize",
+    tags = { "Token" },
+    summary = "Start an oauth login",
+    description = """
+         Redirects to the configured provider with a state bound to this browser
+      """)
+  public HttpResponse<?> oauthAuthorize(@PathVariable("slug") String slug) {
+    Oauth oauth = oauthService.findBySlug(slug).orElseThrow(() -> new BadRequestException("No such oauth " + slug));
+    String loginUrl = oauth.getLoginUrl();
+    if (loginUrl == null) {
+      throw new BadRequestException("No provider configured for oauth " + slug);
+    }
+
+    MutableHttpResponse<?> response = HttpResponse.status(HttpStatus.FOUND);
+    String state = oauthState.mint(slug);
+    oauthState.attach(response, state);
+
+    return response
+      .header("Cache-Control", "no-store")
+      .header(
+        "Location",
+        loginUrl
+          + "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8)
+          + "&redirect_uri=" + URLEncoder.encode(oauthRedirectUri(slug), StandardCharsets.UTF_8)
+      );
+  }
+
   @Get("/oauth/{slug}")
   @Operation(
     operationId = "Oauth login",
     tags = { "Token" },
     summary = "Login with oauth",
     description = """
-         Login with a oauth pair
+         Complete an oauth login; a callback whose state is not bound to this browser is rejected
       """)
   public HttpResponse<String> socialLogin(
     @PathVariable("slug") String slug,
-    @QueryValue("code") String code
+    @QueryValue("code") String code,
+    @QueryValue(value = "state", defaultValue = "") String state,
+    HttpRequest<?> request
   ) {
-    return oauthLogin(
-      slug,
-      code,
-      new HashMap<>()
-    );
+    return completeOauthLogin(slug, code, new HashMap<>(), state, request);
   }
 
   @SneakyThrows
@@ -124,17 +162,30 @@ public class TokenController {
     tags = { "Token" },
     summary = "Login with oauth",
     description = """
-         Login with a oauth pair
+         Complete an oauth login; a callback whose state is not bound to this browser is rejected
       """)
   public HttpResponse<String> socialLogin(
     @PathVariable("slug") String slug,
-    @Body Map<String, String> payload
+    @Body Map<String, String> payload,
+    HttpRequest<?> request
   ) {
-    return oauthLogin(
+    return completeOauthLogin(
       slug,
       payload.get("code"),
-      mapper.readValue(payload.getOrDefault("user", "{ \"name\": { \"firstName\": \"Unknown\", \"lastName\": \"User\" } }"), Map.class)
+      mapper.readValue(payload.getOrDefault("user", "{ \"name\": { \"firstName\": \"Unknown\", \"lastName\": \"User\" } }"), Map.class),
+      payload.getOrDefault("state", ""),
+      request
     );
+  }
+
+  private HttpResponse<String> completeOauthLogin(String slug, String code, Map<String, Object> props, String state, HttpRequest<?> request) {
+    MutableHttpResponse<String> response = oauthState.matches(slug, state, oauthState.read(request))
+      ? oauthLogin(slug, code, props)
+      : rejectedOauth();
+
+    // Pending state is single use, whether or not it matched.
+    oauthState.clear(response);
+    return response;
   }
 
   @Delete
@@ -241,11 +292,27 @@ public class TokenController {
     }
   }
 
+  /** Callback URI registered with the provider; never taken from the request. */
+  private String oauthRedirectUri(String slug) {
+    return String.format("%s/tokens/oauth/%s", backendUrl, slug);
+  }
+
+  /**
+   * Rejects a callback whose state does not match this browser. Returns HTML because the callback is
+   * reached by a browser navigation, and deliberately does not start the code exchange.
+   */
+  private MutableHttpResponse<String> rejectedOauth() {
+    return HttpResponse.<String>status(HttpStatus.UNAUTHORIZED)
+      .contentType(MediaType.TEXT_HTML_TYPE)
+      .header("Cache-Control", "no-store")
+      .body("<html><head></head><body><p>Sign-in rejected: this OAuth callback was not started in this browser.</p></body></html>");
+  }
+
   private MutableHttpResponse<String> oauthLogin(String slug, String code, Map<String, Object> props) {
     MutableHttpResponse<?> response;
 
     Oauth oauth = oauthService.findBySlug(slug).orElseThrow(() -> new BadRequestException("No such oauth " + slug));
-    User user = oauthClient.getUser(oauth, code, props, String.format("%s/tokens/oauth/%s", backendUrl, slug));
+    User user = oauthClient.getUser(oauth, code, props, oauthRedirectUri(slug));
 
     if (user != null) {
       if (!user.isVerified()) {

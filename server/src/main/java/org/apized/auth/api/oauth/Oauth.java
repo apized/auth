@@ -78,6 +78,13 @@ public class Oauth extends BaseModel {
     }
   }
 
+  /**
+   * Provider authorization URL, used by {@code GET /tokens/oauth/{slug}/authorize} to start a flow.
+   *
+   * <p>Clients must not send a browser here directly: the callback requires a {@code state} that only
+   * the authorize endpoint mints and binds to the browser, so a hand-built URL is rejected. Use the
+   * returned value for display or diagnostics only.
+   */
   @Transient
   public String getLoginUrl() {
     Optional<OauthProvider> providerOptional = Optional.ofNullable(getProvider());
