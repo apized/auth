@@ -70,10 +70,10 @@ Flyway migrations live in `server/src/main/resources/db/migration/`.
 
 ## Apized Framework
 
-This project uses the Apized framework (`apizedVersion=2.0.2`). Use the `apized` skill when working with framework-specific patterns (behaviors, repository extensions, permissions, federation).
+This project uses the Apized framework. Use the `apized` skill when working with framework-specific patterns (behaviors, repository extensions, permissions, federation).
 
 ## Versions
 
 - Project version: `gradle.properties` → `version`
-- Apized version: `gradle.properties` → `apizedVersion`
+- Apized version: `gradle/libs.versions.toml` → `apized`
 - Release managed by Gradle Release Plugin

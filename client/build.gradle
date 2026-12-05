@@ -1,5 +1,5 @@
 plugins {
-  id 'org.apized.micronaut' version "$apizedVersion"
+  alias(libs.plugins.apized.micronaut)
   id 'java-library'
   id 'maven-publish'
 }

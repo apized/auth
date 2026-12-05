@@ -1,0 +1,21 @@
+[versions]
+apized = "2.0.6"
+release = "2.8.1"
+java-jwt = "4.3.0"
+webauthn = "2.5.3"
+testcontainers = "1.21.3"
+cbor = "4.5.2"
+
+[libraries]
+micronaut-openapi = { module = "io.micronaut.openapi:micronaut-openapi" }
+apized-mcp = { module = "org.apized:micronaut-mcp" }
+apized-tracing = { module = "org.apized:micronaut-tracing" }
+apized-rabbitmq = { module = "org.apized:micronaut-messaging-rabbitmq" }
+java-jwt = { module = "com.auth0:java-jwt", version.ref = "java-jwt" }
+webauthn = { module = "com.yubico:webauthn-server-core", version.ref = "webauthn" }
+testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
+cbor = { module = "com.upokecenter:cbor", version.ref = "cbor" }
+
+[plugins]
+apized-micronaut = { id = "org.apized.micronaut", version.ref = "apized" }
+release = { id = "net.researchgate.release", version.ref = "release" }

@@ -1,21 +1,21 @@
 plugins {
-  id 'org.apized.micronaut' version "$apizedVersion"
+  alias(libs.plugins.apized.micronaut)
   id 'jacoco'
 }
 
 dependencies {
-  annotationProcessor 'io.micronaut.openapi:micronaut-openapi'
-  annotationProcessor "org.apized:micronaut-mcp:$apizedVersion"
+  annotationProcessor libs.micronaut.openapi
+  annotationProcessor libs.apized.mcp
 
-  implementation "org.apized:micronaut-tracing:$apizedVersion"
-  implementation "org.apized:micronaut-messaging-rabbitmq:$apizedVersion"
-  implementation "org.apized:micronaut-mcp:$apizedVersion"
+  implementation libs.apized.tracing
+  implementation libs.apized.rabbitmq
+  implementation libs.apized.mcp
 
-  implementation 'com.auth0:java-jwt:4.3.0'
-  implementation 'com.yubico:webauthn-server-core:2.5.3'
+  implementation libs.java.jwt
+  implementation libs.webauthn
 
-  testImplementation platform('org.testcontainers:testcontainers-bom:1.21.3')
-  testImplementation 'com.upokecenter:cbor:4.5.2'
+  testImplementation platform(libs.testcontainers.bom)
+  testImplementation libs.cbor
 }
 
 application {
