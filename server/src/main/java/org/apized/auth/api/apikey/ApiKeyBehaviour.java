@@ -36,8 +36,13 @@ public class ApiKeyBehaviour implements BehaviourHandler<ApiKey> {
   @Override
   public void preCreate(Execution<ApiKey> execution, ApiKey input) {
     rejectApiKeyManagement();
-    input.setUserId(userRepository.get(ApizedContext.getSecurity().getUser().getId())
-      .orElseThrow(() -> new UnauthorizedException("Authentication required to create API keys"))
+    UUID userId = input.getTargetUserId() == null
+      ? ApizedContext.getSecurity().getUser().getId() : input.getTargetUserId();
+    if (input.getTargetUserId() != null && !ApizedContext.getSecurity().getUser().isAllowed("*")) {
+      throw new ForbiddenException("Only administrators can create API keys for other users", "*");
+    }
+    input.setUserId(userRepository.get(userId)
+      .orElseThrow(() -> new UnauthorizedException("User not found"))
       .getId());
     if (input.getId() == null) input.setId(UUID.randomUUID());
     byte[] bytes = new byte[32];

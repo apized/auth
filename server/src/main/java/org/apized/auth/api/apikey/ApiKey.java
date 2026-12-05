@@ -31,6 +31,10 @@ public class ApiKey extends BaseModel {
   @Owner(actions = {Action.LIST, Action.GET, Action.CREATE, Action.DELETE})
   private UUID userId;
 
+  @Transient
+  @JsonIgnore
+  private UUID targetUserId;
+
   @NotBlank
   private String name;
 

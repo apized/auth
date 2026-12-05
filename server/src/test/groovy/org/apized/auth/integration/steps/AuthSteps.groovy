@@ -146,32 +146,19 @@ class AuthSteps extends AbstractSteps {
     context.addResponse('token', (response.statusCode() / 100 as int) == 2, response.asString(), null)
   }
 
-  @When('^I create an API key named "([^"]+)" as ([^\\s]+)$')
-  void createApiKey(String name, String alias) {
+  @When('^I create an API key named "([^"]+)" for user ([^\\s]+) as ([^\\s]+)$')
+  void createApiKeyForUser(String name, String id, String alias) {
     Response response = testRunner.getClient(context)
-      .body(JsonOutput.toJson([ name: name ]))
-      .post(context.eval('/apiKeys').toString())
+      .body(JsonOutput.toJson([name: name]))
+      .post(context.eval("/users/$id/apiKeys").toString())
     context.addResponse('apiKey', (response.statusCode() / 100 as int) == 2, response.asString(), alias)
   }
 
-  @When('^I get the API key ([^\\s]+)$')
-  void getApiKey(String id) {
+  @When('^I list API keys for user ([^\\s]+)$')
+  void listApiKeysForUser(String id) {
     Response response = testRunner.getClient(context)
-      .get(context.eval("/apiKeys/$id").toString())
-    context.addResponse('apiKey', (response.statusCode() / 100 as int) == 2, response.asString(), null)
-  }
-
-  @When('I list API keys')
-  void listApiKeys() {
-    Response response = testRunner.getClient(context)
-      .get(context.eval('/apiKeys').toString())
-    context.addResponse('apiKey', (response.statusCode() / 100 as int) == 2, response.asString(), null)
-  }
-
-  @When('^I delete the API key ([^\\s]+)$')
-  void deleteApiKey(String id) {
-    Response response = testRunner.getClient(context)
-      .delete(context.eval("/apiKeys/$id").toString())
+      .queryParam('search', context.eval("userId=$id").toString())
+      .get('/apiKeys')
     context.addResponse('apiKey', (response.statusCode() / 100 as int) == 2, response.asString(), null)
   }
 
