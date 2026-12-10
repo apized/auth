@@ -40,6 +40,14 @@ public class AuthUserResolver implements UserResolver {
     );
   }
 
+  public void grantPermission(UUID userId, String permission) {
+    client.grantPermission(String.format("Bearer %s", config.getToken()), userId, permission);
+  }
+
+  public void revokePermission(UUID userId, String permission) {
+    client.revokePermission(String.format("Bearer %s", config.getToken()), userId, permission);
+  }
+
   @Override
   @SneakyThrows
   public String generateToken(User user, boolean ignored) {

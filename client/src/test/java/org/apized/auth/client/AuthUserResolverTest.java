@@ -1,5 +1,6 @@
 package org.apized.auth.client;
 
+import io.micronaut.http.HttpResponse;
 import org.apized.core.ApizedConfig;
 import org.apized.core.security.model.User;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,8 @@ class AuthUserResolverTest {
       @Override public User verifySession(String authorization) { seen[0] = authorization; return new User(); }
       @Override public User getUser(String authorization, String token) { throw new AssertionError("legacy token route used"); }
       @Override public User getUser(String authorization, UUID userId) { throw new AssertionError(); }
+      @Override public HttpResponse<?> grantPermission(String authorization, UUID userId, String permission) { throw new AssertionError(); }
+      @Override public HttpResponse<?> revokePermission(String authorization, UUID userId, String permission) { throw new AssertionError(); }
       @Override public Map<String, String> generateToken(String authorization, UUID userId) { throw new AssertionError(); }
     };
 
@@ -67,6 +70,9 @@ class AuthUserResolverTest {
       public User getUser(String authorization, UUID userId) {
         throw new IllegalStateException("auth service unavailable");
       }
+
+      @Override public HttpResponse<?> grantPermission(String authorization, UUID userId, String permission) { throw new IllegalStateException("auth service unavailable"); }
+      @Override public HttpResponse<?> revokePermission(String authorization, UUID userId, String permission) { throw new IllegalStateException("auth service unavailable"); }
 
       @Override
       public Map<String, String> generateToken(String authorization, UUID userId) {
