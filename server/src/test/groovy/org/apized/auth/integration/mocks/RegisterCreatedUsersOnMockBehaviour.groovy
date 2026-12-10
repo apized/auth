@@ -1,5 +1,6 @@
 package org.apized.auth.integration.mocks
 
+import io.micronaut.context.annotation.Requires
 import jakarta.annotation.PostConstruct
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -12,6 +13,7 @@ import org.apized.core.model.Layer
 import org.apized.core.model.When
 
 @Singleton
+@Requires(notEnv = 'real-session-test')
 class RegisterCreatedUsersOnMockBehaviour implements BehaviourHandler<User> {
 
   @Inject

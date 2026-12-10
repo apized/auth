@@ -27,10 +27,7 @@ public class AuthUserResolver implements UserResolver {
   @SneakyThrows
   public User getUser(String token) {
     log.debug("Fetching user from credential");
-    return client.getUser(
-      String.format("Bearer %s", config.getToken()),
-      Optional.ofNullable(token).orElse(" ")
-    );
+    return client.verifySession(String.format("Bearer %s", Optional.ofNullable(token).orElse("")));
   }
 
   @Override
@@ -41,6 +38,14 @@ public class AuthUserResolver implements UserResolver {
       String.format("Bearer %s", config.getToken()),
       Optional.ofNullable(userId).orElse(UUID.randomUUID())
     );
+  }
+
+  public void grantPermission(UUID userId, String permission) {
+    client.grantPermission(String.format("Bearer %s", config.getToken()), userId, permission);
+  }
+
+  public void revokePermission(UUID userId, String permission) {
+    client.revokePermission(String.format("Bearer %s", config.getToken()), userId, permission);
   }
 
   @Override

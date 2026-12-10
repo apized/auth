@@ -5,6 +5,7 @@ import com.auth0.jwt.JWTCreator;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTDecodeException;
+import com.auth0.jwt.exceptions.JWTVerificationException;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.annotation.Value;
@@ -69,6 +70,17 @@ public class DBUserResolver implements UserResolver {
       .build();
   }
 
+  public Optional<org.apized.core.security.model.User> verifySession(String token) {
+    if (token == null || token.isBlank()) return Optional.empty();
+    if (token.startsWith("ak_")) return verifyApiKey(token);
+    try {
+      UUID id = UUID.fromString(verifier.verify(token).getSubject());
+      return userRepository.get(id).map(AuthConverter::convertAuthUserToApizedUser);
+    } catch (JWTVerificationException | IllegalArgumentException e) {
+      return Optional.empty();
+    }
+  }
+
   @Override
   public org.apized.core.security.model.User getUser(String token) {
     if (token != null && token.startsWith("ak_")) return resolveApiKey(token);
@@ -84,24 +96,28 @@ public class DBUserResolver implements UserResolver {
   }
 
   private org.apized.core.security.model.User resolveApiKey(String token) {
+    return verifyApiKey(token).orElseGet(this::anonymousUser);
+  }
+
+  private Optional<org.apized.core.security.model.User> verifyApiKey(String token) {
     String[] parts = token.split("_", 3);
-    if (parts.length != 3) return anonymousUser();
+    if (parts.length != 3) return Optional.empty();
     UUID id;
     try {
       id = UUID.fromString(parts[1]);
     } catch (IllegalArgumentException e) {
-      return anonymousUser();
+      return Optional.empty();
     }
     Optional<ApiKey> key = apiKeyRepository.get(id);
     if (key.isEmpty() ||
       !MessageDigest.isEqual(key.get().getSecretHash().getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-        hash(parts[2]).getBytes(java.nio.charset.StandardCharsets.US_ASCII))) return anonymousUser();
+        hash(parts[2]).getBytes(java.nio.charset.StandardCharsets.US_ASCII))) return Optional.empty();
 
     return userRepository.get(key.get().getUserId()).map(user -> {
       org.apized.core.security.model.User principal = AuthConverter.convertAuthUserToApizedUser(user);
       principal.setMetadata(Map.of("apiKeyId", id.toString()));
       return principal;
-    }).orElseGet(this::anonymousUser);
+    });
   }
 
   private org.apized.core.security.model.User anonymousUser() {
