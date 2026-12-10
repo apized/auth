@@ -196,6 +196,16 @@ public class TokenController {
     return ApizedContext.getSecurity().getUser();
   }
 
+  @Get("/self")
+  @Operation(operationId = "Verify session", tags = {"Token"}, security = @SecurityRequirement(name = "bearerAuth"))
+  public org.apized.core.security.model.User verifySession(@Header(value = "Authorization", defaultValue = "") String authorization) {
+    if (!authorization.startsWith("Bearer ")) {
+      throw new UnauthorizedException("A valid bearer session is required");
+    }
+    return userResolver.verifySession(authorization.substring(7))
+      .orElseThrow(() -> new UnauthorizedException("A valid bearer session is required"));
+  }
+
   @Get("/{jwt}")
   @Operation(
     operationId = "Redeem a token",

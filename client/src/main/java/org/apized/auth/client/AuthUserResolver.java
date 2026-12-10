@@ -27,10 +27,7 @@ public class AuthUserResolver implements UserResolver {
   @SneakyThrows
   public User getUser(String token) {
     log.debug("Fetching user from credential");
-    return client.getUser(
-      String.format("Bearer %s", config.getToken()),
-      Optional.ofNullable(token).orElse(" ")
-    );
+    return client.verifySession(String.format("Bearer %s", Optional.ofNullable(token).orElse("")));
   }
 
   @Override

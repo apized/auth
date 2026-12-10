@@ -12,6 +12,9 @@ import java.util.UUID;
 
 @Client(id = "auth")
 public interface AuthUserResolverClient {
+  @Get("/tokens/self")
+  User verifySession(@Header(name = "Authorization") String authorization);
+
   @Get("/tokens/{token}?fields=*,roles.id,roles.name,roles.permissions")
   User getUser(
     @Header(name = "Authorization") String authorization,

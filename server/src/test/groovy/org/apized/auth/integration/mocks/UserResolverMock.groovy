@@ -1,6 +1,7 @@
 package org.apized.auth.integration.mocks
 
 import io.micronaut.context.annotation.Replaces
+import io.micronaut.context.annotation.Requires
 import io.micronaut.runtime.event.annotation.EventListener
 import jakarta.inject.Singleton
 import org.apized.auth.api.user.UserRepository
@@ -12,6 +13,7 @@ import org.apized.core.security.model.User
 import org.apized.micronaut.test.integration.mocks.AbstractMicronautUserResolverMock
 
 @Singleton
+@Requires(notEnv = 'real-session-test')
 @Replaces(DBUserResolver)
 class UserResolverMock extends AbstractMicronautUserResolverMock {
   private DBUserResolver dbUserResolver

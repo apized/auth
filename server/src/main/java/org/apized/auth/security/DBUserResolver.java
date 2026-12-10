@@ -5,6 +5,7 @@ import com.auth0.jwt.JWTCreator;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTDecodeException;
+import com.auth0.jwt.exceptions.JWTVerificationException;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.annotation.Value;
@@ -67,6 +68,16 @@ public class DBUserResolver implements UserResolver {
       .withClaimPresence("sub")
       .withClaimPresence("exp")
       .build();
+  }
+
+  public Optional<org.apized.core.security.model.User> verifySession(String token) {
+    if (token == null || token.isBlank() || token.startsWith("ak_")) return Optional.empty();
+    try {
+      UUID id = UUID.fromString(verifier.verify(token).getSubject());
+      return userRepository.get(id).map(AuthConverter::convertAuthUserToApizedUser);
+    } catch (JWTVerificationException | IllegalArgumentException e) {
+      return Optional.empty();
+    }
   }
 
   @Override
