@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.micronaut.data.annotation.TypeDef;
 import io.micronaut.data.model.DataType;
-import io.micronaut.serde.annotation.Serdeable;
 import jakarta.persistence.*;
 import lombok.*;
 import org.apized.auth.api.user.User;
@@ -18,7 +17,6 @@ import java.util.List;
 @Getter
 @Setter
 @Entity
-@Serdeable
 @NoArgsConstructor
 @Apized(extensions = {RoleRepositoryExtension.class})
 public class Role extends BaseModel {

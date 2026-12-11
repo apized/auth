@@ -247,17 +247,6 @@ class AuthSteps extends AbstractSteps {
     })
   }
 
-  @Then('^the response has no roles$')
-  void responseHasNoRoles() {
-    // Apized 3.x omits an empty relation instead of returning "roles": [], so absence and an
-    // empty list both mean the links are gone; anything else is a failure.
-    def raw = context.lastestResponse
-    def body = raw instanceof CharSequence ? new groovy.json.JsonSlurper().parseText(raw.toString()) : raw
-    def roles = body instanceof Map ? body['roles'] : null
-    assertEquals(true, roles == null || (roles instanceof List && roles.isEmpty()),
-      "expected no roles, got: ${roles}")
-  }
-
   @When('^I verify user ([^\\s]+) with code ([^\\s]+)$')
   void verifyUser(String username, String code) {
     Response response = testRunner.getClient(context)

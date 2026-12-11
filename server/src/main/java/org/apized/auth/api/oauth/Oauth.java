@@ -4,7 +4,6 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import io.micronaut.serde.annotation.Serdeable;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -27,7 +26,6 @@ import java.util.*;
 @Getter
 @Setter
 @Entity
-@Serdeable
 @NoArgsConstructor
 @Apized(extensions = {OauthRepositoryExtension.class})
 public class Oauth extends BaseModel {
