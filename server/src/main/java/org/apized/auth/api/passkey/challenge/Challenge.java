@@ -2,7 +2,6 @@ package org.apized.auth.api.passkey.challenge;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import io.micronaut.serde.annotation.Serdeable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -20,7 +19,6 @@ import java.util.UUID;
 @Getter
 @Setter
 @Entity
-@Serdeable
 @NoArgsConstructor
 @Apized(
   layers = {Layer.SERVICE, Layer.REPOSITORY},

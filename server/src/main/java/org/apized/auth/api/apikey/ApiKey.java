@@ -2,7 +2,6 @@ package org.apized.auth.api.apikey;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import io.micronaut.serde.annotation.Serdeable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Transient;
 import jakarta.validation.constraints.NotBlank;
@@ -19,7 +18,6 @@ import java.util.UUID;
 @Getter
 @Setter
 @Entity
-@Serdeable
 @NoArgsConstructor
 @Apized(
   operations = {Action.LIST, Action.GET, Action.CREATE, Action.DELETE},
