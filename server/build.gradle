@@ -13,8 +13,6 @@ dependencies {
 
   implementation libs.java.jwt
   implementation libs.webauthn
-  // Micronaut 5 no longer brings Jackson along; WebAuthn payloads are (de)serialised with it.
-  implementation 'com.fasterxml.jackson.core:jackson-databind'
 
   testImplementation platform(libs.testcontainers.bom)
   testImplementation libs.cbor
