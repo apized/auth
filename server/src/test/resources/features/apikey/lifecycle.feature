@@ -81,6 +81,22 @@ Feature: API key lifecycle
     When I delete an apiKey with id ${ownerKey.id}
     Then the request succeeds
 
+  Scenario: Another user cannot read or delete an owner's key
+    Given I create an apiKey as ownerKey with
+      | name | Owner key |
+    And there is a user otherOwner with
+      | name     | Other Owner           |
+      | username | otherOwner@apized.org |
+      | verified | true                  |
+    And I login as otherOwner
+    When I get an apiKey with id ${ownerKey.id}
+    Then the request fails
+    When I delete an apiKey with id ${ownerKey.id}
+    Then the request fails
+    And I login as keyOwner
+    When I get an apiKey with id ${ownerKey.id}
+    Then the request succeeds
+
   Scenario: Deleting an API key removes its generated record
     When I create an apiKey as apiKey with
       | name | Deployment |

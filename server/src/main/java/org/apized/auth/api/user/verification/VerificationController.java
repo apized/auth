@@ -16,7 +16,7 @@ import org.apized.core.error.exception.NotFoundException;
 import org.apized.core.error.exception.UnauthorizedException;
 
 import jakarta.transaction.Transactional;
-import java.util.UUID;
+import java.time.Instant;
 
 @Introspected
 @Transactional
@@ -32,11 +32,13 @@ public class VerificationController {
   public HttpResponse verify(@PathVariable("username") String username, @Body VerificationRequest verificationRequest) {
     try {
       User user = userRepository.findByUsername(username).orElseThrow(NotFoundException::new);;
-      if (!verificationRequest.getCode().equals(user.getEmailVerificationCode())) {
+      if (verificationRequest.getCode() == null || !verificationRequest.getCode().equals(user.getEmailVerificationCode())
+        || user.getEmailVerificationExpiresAt() == null || !user.getEmailVerificationExpiresAt().isAfter(Instant.now())) {
         throw new BadRequestException("Invalid code");
       }
       user.setVerified(true);
       user.setEmailVerificationCode(null);
+      user.setEmailVerificationExpiresAt(null);
       userRepository.update(user);
     } catch (Throwable t) {
       throw new UnauthorizedException("Not authorized");

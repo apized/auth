@@ -25,11 +25,14 @@ import org.apized.auth.security.BCrypt;
 import org.apized.auth.security.DBUserResolver;
 import org.apized.core.ApizedConfig;
 import org.apized.core.context.ApizedContext;
+import org.apized.core.event.ESBAdapter;
 import org.apized.core.error.exception.BadRequestException;
 import org.apized.core.error.exception.ForbiddenException;
 import org.apized.core.error.exception.UnauthorizedException;
 
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,6 +55,12 @@ public class TokenController {
 
   @Inject
   DBUserResolver userResolver;
+
+  @Inject
+  org.apized.auth.api.user.VerificationCodeReissuer reissuer;
+
+  @Inject
+  ESBAdapter esb;
 
   @Inject
   ApizedConfig config;
@@ -79,7 +88,7 @@ public class TokenController {
     description = """
          Login with a username/password pair
       """)
-  public HttpResponse<Token> login(@Body PasswordLoginRequest login) {
+  public HttpResponse<?> login(@Body PasswordLoginRequest login) {
     Optional<User> optionalUser = userService.findByUsername(login.getUsername());
     if (optionalUser.isPresent()) {
       User user = optionalUser.get();
@@ -87,7 +96,16 @@ public class TokenController {
         if (user.isVerified()) {
           return getHttpResponse(AuthConverter.convertAuthUserToApizedUser(user));
         } else {
-          throw new UnauthorizedException("Email verification pending");
+          if (user.getEmailVerificationCode() == null || user.getEmailVerificationExpiresAt() == null
+            || !user.getEmailVerificationExpiresAt().isAfter(Instant.now())) {
+            reissuer.reissue(user);
+            // The reissue committed in its own transaction, but this response is a 401, so the
+            // framework's commit-time dispatcher never delivers the queued notification event.
+            dispatchQueuedEvents();
+          }
+          // Return rather than throw so the committed reissue is not rolled back by error handling.
+          return HttpResponse.status(HttpStatus.UNAUTHORIZED)
+            .body(Map.of("errors", List.of(Map.of("message", "Email verification pending"))));
         }
       } else {
         throw new UnauthorizedException("Not authorized");
@@ -244,6 +262,12 @@ public class TokenController {
       throw new ForbiddenException("Not allowed to renew tokens for other users", "auth.token.renew");
     }
     return getHttpResponse(user);
+  }
+
+  private void dispatchQueuedEvents() {
+    Map<String, org.apized.core.event.model.Event> pending = ApizedContext.getEvent().getEvents();
+    pending.values().forEach(esb::send);
+    pending.clear();
   }
 
   private void rejectApiKeySession() {

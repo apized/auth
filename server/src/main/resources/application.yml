@@ -140,6 +140,9 @@ auth:
   token:
     duration: ${AUTH_TOKEN_DURATION:3600}
     secret: ${AUTH_TOKEN_SECRET:boatymcboatface}
+  recovery:
+    password-reset-duration: ${AUTH_PASSWORD_RESET_DURATION:PT30M}
+    email-verification-duration: ${AUTH_EMAIL_VERIFICATION_DURATION:PT24H}
   cookie:
     domain: ${AUTH_TOKEN_DOMAIN:apized.org}
     secure: ${AUTH_TOKEN_SECURE:true}

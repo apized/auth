@@ -53,54 +53,59 @@ public class AuthOauthClient implements OauthClient {
 
       if (oauth.getProvider().equals(OauthProvider.Microsoft)) {
         defaults.putAll(
-          mapper.readValue(client.send(
+          mapper.readValue(sendSuccessful(
             HttpRequest.newBuilder()
               .POST(HttpRequest.BodyPublishers.ofString(props.entrySet().stream().map((e) -> String.format("%s=%s", e.getKey(), e.getValue())).collect(Collectors.joining("&"))))
               .uri(new URI(applyPropsToString(accessUrl, props)))
               .build(),
             HttpResponse.BodyHandlers.ofString()
-          ).body(), responseType)
+          ), responseType)
         );
       } else {
         defaults.putAll(
-          mapper.readValue(client.send(
+          mapper.readValue(sendSuccessful(
             HttpRequest.newBuilder()
               .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(props)))
               .uri(new URI(applyPropsToString(accessUrl, props)))
               .build(),
             HttpResponse.BodyHandlers.ofString()
-          ).body(), responseType)
+          ), responseType)
         );
       }
-      props.put("token", oauth.getAccessTokenFrom(defaults));
+      String accessToken = oauth.getAccessTokenFrom(defaults);
+      if (accessToken == null || accessToken.isBlank()) {
+        throw new IllegalStateException("OAuth provider did not return an access token");
+      }
+      props.put("token", accessToken);
 
       Map<String, Object> userResponse = oauth.getUserUrl() != null && !oauth.getUserUrl().isBlank() ?
-        mapper.readValue(client.send(
+        mapper.readValue(sendSuccessful(
             HttpRequest.newBuilder()
               .GET()
               .uri(new URI(applyPropsToString(oauth.getUserUrl(), props)))
               .headers(headersFor(oauth.getUserHeaders(), props))
               .build(),
             HttpResponse.BodyHandlers.ofString()
-          )
-          .body(), responseType) : defaults;
+          ), responseType) : defaults;
 
       Map<String, Object> emailResponse = oauth.getEmailUrl() != null && !oauth.getEmailUrl().isBlank() ?
-        mapper.readValue(client.send(
+        mapper.readValue(sendSuccessful(
             HttpRequest.newBuilder()
               .GET()
               .uri(new URI(applyPropsToString(oauth.getEmailUrl(), defaults)))
               .headers(headersFor(oauth.getEmailHeaders(), defaults))
               .build(),
             HttpResponse.BodyHandlers.ofString()
-          )
-          .body(), responseType) : userResponse;
+          ), responseType) : userResponse;
 
       List<String> namePath = oauth.getMapping() != null && oauth.getMapping().get("name") != null ? List.of(oauth.getMapping().get("name").split(" ")) : List.of("name");
       List<String> emailPath = oauth.getMapping() != null && oauth.getMapping().get("email") != null ? List.of(oauth.getMapping().get("email").split(" ")) : List.of("email");
 
       String name = namePath.stream().map(path -> fetchPathInObject(path, userResponse)).collect(Collectors.joining(" "));
-      String email = emailPath.stream().map(path -> fetchPathInObject(path, emailResponse)).collect(Collectors.joining(" ")).toLowerCase();
+      String email = emailPath.stream().map(path -> fetchPathInObject(path, emailResponse)).collect(Collectors.joining(" ")).trim().toLowerCase(Locale.ROOT);
+      if (name.isBlank() || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        throw new IllegalStateException("OAuth provider returned an invalid user profile");
+      }
 
       return userService.findByUsername(email).orElseGet(() -> {
         User newUser = new User();
@@ -122,6 +127,14 @@ public class AuthOauthClient implements OauthClient {
       log.error(e.getResponse().getBody().toString());
       throw e;
     }
+  }
+
+  private String sendSuccessful(HttpRequest request, HttpResponse.BodyHandler<String> handler) throws java.io.IOException, InterruptedException {
+    HttpResponse<String> response = client.send(request, handler);
+    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+      throw new IllegalStateException("OAuth provider returned HTTP " + response.statusCode());
+    }
+    return response.body();
   }
 
   @SuppressWarnings("unchecked")

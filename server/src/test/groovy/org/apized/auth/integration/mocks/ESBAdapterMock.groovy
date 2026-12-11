@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 @Singleton
 @Replaces(RabbitMQESBAdapter.class)
 class ESBAdapterMock extends AbstractServiceIntegrationMock implements ESBAdapter {
+  static final List<Map> capturedMessages = new java.util.concurrent.CopyOnWriteArrayList<>()
   @Override
   String getMockedServiceName() {
     'ESB'
@@ -23,6 +24,7 @@ class ESBAdapterMock extends AbstractServiceIntegrationMock implements ESBAdapte
 
   @Override
   void send(UUID messageId, LocalDateTime timestamp, String topic, Map<String, Object> headers, Object payload) {
+    capturedMessages.add([topic: topic, payload: payload])
     execute(
       'send',
       [

@@ -38,6 +38,25 @@ Feature: Verify email
     And the response path "errors" contains element with
       | message | Not authorized |
 
+  Scenario: A verification code cannot be reused after verification
+    Given I login as anonymous
+    When I verify user test@apized.org with code ${code}
+    Then the request succeeds
+    When I verify user test@apized.org with code ${code}
+    Then the request fails
+
+  Scenario: A verification code cannot be used for another account
+    Given there is a user other with
+      | name     | Other user       |
+      | username | other@apized.org |
+      | password | other_password   |
+    And the verification code for other is stored as otherCode
+    And I login as anonymous
+    When I verify user other@apized.org with code ${code}
+    Then the request fails
+    When I verify user other@apized.org with code ${otherCode}
+    Then the request succeeds
+
   Scenario: Anonymous cannot verify email for non existing user
     Given I login as anonymous
     When I verify user idontexist with code 123

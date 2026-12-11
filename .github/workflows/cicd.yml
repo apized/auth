@@ -49,6 +49,13 @@ jobs:
           DB_NAME: auth
           DB_USER: postgres
           DB_PASS: postgres
+      - name: Upload server coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-jacoco-report
+          path: server/build/reports/jacoco/test/
+          if-no-files-found: warn
 
   publish:
     needs: test

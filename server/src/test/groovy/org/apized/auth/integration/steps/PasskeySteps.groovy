@@ -91,6 +91,27 @@ class PasskeySteps extends AbstractSteps {
     context.addResponse('token', (response.statusCode() / 100 as int) == 2, response.asString(), null)
   }
 
+  @And('^I authenticate with challenge ([^\\s]+) as user ([^\\s]+) with (wrong origin|wrong RP ID|altered signature)$')
+  void authenticateWithInvalidAssertion(String challengeAlias, String userAlias, String defect) {
+    def challengeData = storedChallenges[challengeAlias]
+    def userId = UUID.fromString(context.eval("\${${userAlias}.id}").toString())
+    def credential = simulator.authenticationResponse(
+      challengeData.options.challenge as String,
+      defect == 'wrong RP ID' ? 'attacker.example' : 'localhost',
+      defect == 'wrong origin' ? 'https://attacker.example' : 'http://localhost:3000',
+      PasskeySimulator.uuidToBytes(userId)
+    )
+    if (defect == 'altered signature') {
+      byte[] signature = Base64.urlDecoder.decode(credential.response.signature as String)
+      signature[signature.length - 1] = (byte) (signature[signature.length - 1] ^ 1)
+      credential.response.signature = PasskeySimulator.base64UrlEncode(signature)
+    }
+    Response response = testRunner.getClient(context)
+      .body(JsonOutput.toJson([challengeId: challengeData.challengeId, credential: credential]))
+      .post(context.eval('/passkeys/authentication').toString())
+    context.addResponse('token', (response.statusCode() / 100 as int) == 2, response.asString(), null)
+  }
+
   @And('^I list my passkeys$')
   void listMyPasskeys() {
     Response response = testRunner.getClient(context)

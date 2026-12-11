@@ -43,11 +43,20 @@ dockerfileNative {
 }
 
 test {
+  finalizedBy jacocoTestReport
   systemProperty 'api.version', '1.40'
 
   if (project.hasProperty('excludeTests')) {
     project.properties['excludeTests']?.replaceAll('\\s', '')?.split('[,;]')?.each {
       exclude "${it}"
     }
+  }
+}
+
+jacocoTestReport {
+  reports {
+    xml.required = true
+    html.required = true
+    csv.required = false
   }
 }

@@ -20,6 +20,7 @@ import org.apized.core.model.Action;
 import org.apized.core.model.Apized;
 import org.apized.core.model.BaseModel;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -84,5 +85,13 @@ public class User extends BaseModel {
 
   String emailVerificationCode;
 
+  @JsonIgnore
+  @EventIgnore
+  Instant emailVerificationExpiresAt;
+
   String passwordResetCode;
+
+  @JsonIgnore
+  @EventIgnore
+  Instant passwordResetExpiresAt;
 }
