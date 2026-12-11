@@ -14,7 +14,9 @@ micronaut:
       enabled: true
       configurations:
         all:
-          allowed-origins-regex: ${ALLOWED_ORIGINS:`^https?:\/\/.*$`}
+          # Credentials are only safe with a restricted origin list; set ALLOWED_ORIGINS
+          # per environment, e.g. '^https://(auth-web)[.]example[.]com$'.
+          allowed-origins-regex: ${ALLOWED_ORIGINS:`^https://auth-web[.]apized[.]org$`}
           # Micronaut 5 defaulted this to false (true in 4.x); cross-origin cookie auth
           # needs it, or browsers drop the credentialed request.
           allow-credentials: true
