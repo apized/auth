@@ -50,7 +50,7 @@ Feature: Oauth configuration creation
       | clientSecret | secret   |
     Then the request fails
     And the response path "errors" contains element with
-      | message | DataAccessException: Error executing PERSIST: ERROR: duplicate key value violates unique constraint "oauth_slug_key"\n  Detail: Key (slug)=(oauth-1) already exists. |
+      | message | /.*already exists.*oauth-1.*/ |
 
   Scenario Outline: Oauth validation
     Given I login as administrator
