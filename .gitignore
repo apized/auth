@@ -7,3 +7,9 @@ target/
 *_dump.tar.gz
 *.log
 .mcp.json
+
+# Eclipse/Buildship project metadata and compiled output
+.classpath
+.project
+.settings/
+bin/
