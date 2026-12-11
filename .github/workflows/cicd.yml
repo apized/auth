@@ -41,6 +41,9 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          # Reuse downloaded modules between runs: the Gradle plugin's buildscript
+          # dependencies are otherwise refetched every job and Maven Central rate-limits us.
+          cache: 'gradle'
       - name: Run tests
         run: ./gradlew clean test
         env:
@@ -69,6 +72,9 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          # Reuse downloaded modules between runs: the Gradle plugin's buildscript
+          # dependencies are otherwise refetched every job and Maven Central rate-limits us.
+          cache: 'gradle'
       - name: Publish jars
         run: ./gradlew clean :client:publish
         env:
@@ -105,6 +111,9 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          # Reuse downloaded modules between runs: the Gradle plugin's buildscript
+          # dependencies are otherwise refetched every job and Maven Central rate-limits us.
+          cache: 'gradle'
 
       - name: Log in to registry
         run: echo "${{ secrets.PUBLISH_TOKEN }}" | docker login ghcr.io -u $ --password-stdin
@@ -213,6 +222,9 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          # Reuse downloaded modules between runs: the Gradle plugin's buildscript
+          # dependencies are otherwise refetched every job and Maven Central rate-limits us.
+          cache: 'gradle'
 
       - name: Log in to registry
         run: echo "${{ secrets.PUBLISH_TOKEN }}" | docker login ghcr.io -u $ --password-stdin
