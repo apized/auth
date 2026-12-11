@@ -36,6 +36,30 @@ class PasskeySteps extends AbstractSteps {
     context.addResponse('challenge', success, response.asString(), alias)
     if (success) {
       storedChallenges[alias] = new JsonSlurper().parseText(response.asString()) as Map
+      assertRunnableOptions(storedChallenges[alias], 'registration')
+    }
+  }
+
+  /**
+   * The challenge must carry everything navigator.credentials.create() needs. Asserted here so an
+   * empty options map (which browsers silently cannot use) fails the suite rather than shipping.
+   */
+  private static void assertRunnableOptions(Map challengeData, String kind) {
+    def options = challengeData.options
+    assert options instanceof Map && !options.isEmpty(), "challenge returned empty ${kind} options"
+    if (kind == 'registration') {
+      ['challenge', 'rp', 'user', 'pubKeyCredParams'].each { key ->
+        assert options[key], "challenge options are missing '${key}'"
+      }
+      def algorithms = (options.pubKeyCredParams as List).collect { it.alg }
+      assert algorithms.containsAll([-7, -257]),
+        "challenge options must offer ES256 (-7) and RS256 (-257), got ${algorithms}"
+      assert (options.rp as Map).id, "challenge options are missing rp.id"
+      assert (options.user as Map).id, "challenge options are missing user.id"
+    } else {
+      ['challenge', 'rpId'].each { key ->
+        assert options[key], "challenge options are missing '${key}'"
+      }
     }
   }
 
@@ -71,6 +95,7 @@ class PasskeySteps extends AbstractSteps {
     context.addResponse('challenge', success, response.asString(), alias)
     if (success) {
       storedChallenges[alias] = new JsonSlurper().parseText(response.asString()) as Map
+      assertRunnableOptions(storedChallenges[alias], 'authentication')
     }
   }
 

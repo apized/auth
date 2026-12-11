@@ -13,6 +13,9 @@ dependencies {
 
   implementation libs.java.jwt
   implementation libs.webauthn
+  // Yubico WebAuthn types are Jackson 2 POJOs and serialize as empty objects under
+  // Micronaut 5's Jackson 3, which emptied the passkey challenge options.
+  implementation 'com.fasterxml.jackson.core:jackson-databind'
 
   testImplementation platform(libs.testcontainers.bom)
   testImplementation libs.cbor

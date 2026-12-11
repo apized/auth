@@ -1,6 +1,6 @@
 package org.apized.auth.api.passkey.challenge;
 
-import tools.jackson.databind.ObjectMapper;
+import io.micronaut.serde.ObjectMapper;
 import com.yubico.webauthn.AssertionRequest;
 import com.yubico.webauthn.StartAssertionOptions;
 import com.yubico.webauthn.StartRegistrationOptions;
@@ -12,6 +12,7 @@ import org.apized.auth.api.user.User;
 import org.apized.auth.api.user.UserRepository;
 import org.apized.auth.passkey.PasskeyConfig;
 import org.apized.auth.passkey.PasskeyCredentialService;
+import org.apized.auth.passkey.WebAuthnJson;
 import org.apized.core.behaviour.BehaviourHandler;
 import org.apized.core.behaviour.annotation.Behaviour;
 import org.apized.core.context.ApizedContext;
@@ -67,10 +68,11 @@ public class ChallengeBehaviour implements BehaviourHandler<Challenge> {
           .build()
       );
 
+      Map<String, Object> json = WebAuthnJson.registrationOptions(options);
       input.setUserId(user.getId());
-      input.setPayload(objectMapper.writeValueAsString(options));
-      input.setOptions(objectMapper.readValue(objectMapper.writeValueAsString(options), Map.class));
-      input._getModelMetadata().getTouched().addAll(List.of("userId", "payload"));
+      input.setPayload(objectMapper.writeValueAsString(json));
+      input.setOptions(json);
+      input._getModelMetadata().getTouched().addAll(List.of("userId", "payload", "options"));
 
     } else if (ChallengeType.AUTHENTICATION == input.getType()) {
       var builder = StartAssertionOptions.builder()
@@ -79,10 +81,9 @@ public class ChallengeBehaviour implements BehaviourHandler<Challenge> {
 
       AssertionRequest request = config.getRelyingParty().startAssertion(builder.build());
 
-      input.setPayload(objectMapper.writeValueAsString(request));
-      input.setOptions(objectMapper.readValue(
-        objectMapper.writeValueAsString(request.getPublicKeyCredentialRequestOptions()), Map.class));
-      input._getModelMetadata().getTouched().add("payload");
+      input.setPayload(objectMapper.writeValueAsString(WebAuthnJson.assertionRequest(request)));
+      input.setOptions(WebAuthnJson.assertionOptions(request.getPublicKeyCredentialRequestOptions()));
+      input._getModelMetadata().getTouched().addAll(List.of("payload", "options"));
 
     } else {
       throw new BadRequestException("Invalid challenge type: " + input.getType());
