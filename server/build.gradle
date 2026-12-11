@@ -26,35 +26,6 @@ application {
   mainClass.set("org.apized.auth.Application")
 }
 
-// Apized CRUD sources are generated in a dedicated pass so that handwritten controllers compile
-// against already-compiled generated types. Without this, micronaut-openapi cannot finalise its
-// document: controllers depending on generated beans are left "postponed to the next round".
-def apizedSources = layout.buildDirectory.dir('apized/generated')
-
-// Pass 1: run only the Apized processor to emit CRUD sources ahead of compilation.
-tasks.register('apizedGenerate', JavaCompile) {
-  source = fileTree('src/main/java')
-  classpath = sourceSets.main.compileClasspath
-  destinationDirectory.set(layout.buildDirectory.dir('apized/proc-only'))
-  options.annotationProcessorPath = configurations.annotationProcessor
-  options.generatedSourceOutputDirectory.set(apizedSources)
-  options.compilerArgs += [
-    '-proc:only',
-    '-processor', 'org.apized.micronaut.processor.AnnotationProcessor',
-    "-Aapized.properties=${file('apized.properties').absolutePath}"
-  ]
-}
-
-sourceSets.main.java.srcDir(apizedSources)
-
-// Pass 2: compile everything, including the pre-generated sources, without regenerating.
-tasks.named('compileJava') {
-  dependsOn 'apizedGenerate'
-  options.compilerArgumentProviders.add(
-    { ['-Aapized.generate=false'] } as org.gradle.process.CommandLineArgumentProvider)
-}
-
-
 
 dockerBuild {
   images.set(["${System.getenv('DOCKER_REGISTRY') ? "${System.getenv('DOCKER_REGISTRY')}/apized/auth-server" : parent.name}:jvm-${System.getenv("IMAGE_TAG") ?: version}"])
