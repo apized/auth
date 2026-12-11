@@ -27,7 +27,10 @@ public class CorsOriginPolicy {
 
   CorsOriginPolicy(HttpServerConfiguration serverConfiguration) {
     validate(serverConfiguration);
-    log.info("CORS origin policy verified: credentialed configurations do not trust arbitrary origins");
+    serverConfiguration.getCors().getConfigurations().forEach((name, configuration) ->
+      log.info("CORS configuration '{}': origins={} credentials={}", name,
+        configuration.getAllowedOriginsRegex().orElse(String.valueOf(configuration.getAllowedOrigins())),
+        configuration.isAllowCredentials()));
   }
 
   static void validate(HttpServerConfiguration serverConfiguration) {
@@ -38,14 +41,18 @@ public class CorsOriginPolicy {
 
     for (Map.Entry<String, CorsOriginConfiguration> entry : cors.getConfigurations().entrySet()) {
       CorsOriginConfiguration configuration = entry.getValue();
-      if (!configuration.isAllowCredentials() || !isPermissive(configuration)) {
-        continue;
+      if (isPermissive(configuration)) {
+        // Micronaut matches configurations by origin rather than by name, so a permissive entry
+        // echoes an Access-Control-Allow-Origin for any caller. This service never serves
+        // arbitrary origins, and with credentials that would expose authenticated responses.
+        throw new IllegalStateException(
+          "CORS configuration '" + entry.getKey() + "' accepts arbitrary origins"
+            + (configuration.isAllowCredentials() ? " with credentials" : "") + ". "
+            + "Browser clients send cookies with SameSite=None, so an unrestricted policy exposes "
+            + "authenticated responses. Restrict the origin policy, for example "
+            + "ALLOWED_ORIGINS='^https://app[.]example[.]com$'."
+        );
       }
-      throw new IllegalStateException(
-        "CORS configuration '" + entry.getKey() + "' allows credentials from arbitrary origins. "
-          + "Browser clients send cookies with SameSite=None, so any site could read authenticated "
-          + "responses. Restrict the origin policy, for example ALLOWED_ORIGINS='^https://app[.]example[.]com$'."
-      );
     }
   }
 

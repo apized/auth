@@ -55,9 +55,12 @@ class CorsOriginPolicyTest {
   }
 
   @Test
-  void aWildcardOriginWithoutCredentialsIsAllowed() {
-    // No credentials means no ambient authority, so a public read-only API may stay open.
-    assertDoesNotThrow({ CorsOriginPolicy.validate(configurationWith('^https?://.*$', false)) } as org.junit.jupiter.api.function.Executable)
+  void aWildcardOriginIsRefusedEvenWithoutCredentials() {
+    // Micronaut matches configurations by origin rather than by name, so a permissive entry
+    // echoes allow-origin for any caller. This service has no arbitrary-origin use case.
+    assertThrows(IllegalStateException) {
+      CorsOriginPolicy.validate(configurationWith('^https?://.*$', false))
+    }
   }
 
   @Test
