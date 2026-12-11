@@ -71,7 +71,7 @@ public class User extends BaseModel {
   /**
    * List of roles associated with this user. Permissions of these roles will apply to this user.
    */
-  @ManyToMany(cascade = CascadeType.PERSIST)
+  @ManyToMany
   @JoinTable(
     name = "users_roles",
     joinColumns = @JoinColumn(name = "users_id"),

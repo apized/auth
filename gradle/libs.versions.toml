@@ -1,6 +1,6 @@
 [versions]
-apized = "2.0.6"
-release = "2.8.1"
+apized = "3.0.1"
+release = "3.1.0"
 java-jwt = "4.3.0"
 webauthn = "2.5.3"
 testcontainers = "1.21.3"
