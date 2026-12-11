@@ -63,4 +63,27 @@ class RecoveryExpiryHttpTest {
       }
     } finally { client.close() }
   }
+
+  @Test
+  void treatsAnAlreadyElapsedExpiryAsInvalidAtTheBoundary() {
+    def client = HttpClient.create(server.URL)
+    try {
+      // An expiry in the past by a single second is already invalid; only a strictly future
+      // expiry may be accepted, so a code cannot be used "at" its expiry instant.
+      def username = "recovery-boundary-${UUID.randomUUID()}@example.org".toString()
+      def past = Timestamp.from(Instant.now().minusSeconds(1))
+      execute('insert into "user" (id, version, name, username, password, verified, email_verification_code, email_verification_expires_at, password_reset_code, password_reset_expires_at) values (?, 0, ?, ?, ?, false, ?, ?, ?, ?)',
+        [UUID.randomUUID(), 'Recovery Boundary', username, 'unused', 'EMAILCODE', past, 'RESETCODE', past])
+
+      assertEquals(HttpStatus.UNAUTHORIZED, post(client, "/users/${username}/verification".toString(), [code: 'EMAILCODE']))
+      assertEquals(HttpStatus.UNAUTHORIZED, post(client, "/users/${username}/password".toString(), [code: 'RESETCODE', password: 'new-password']))
+
+      // The same codes become usable once given a future expiry.
+      def future = Timestamp.from(Instant.now().plusSeconds(1))
+      execute('update "user" set email_verification_expires_at = ?, password_reset_expires_at = ? where username = ?',
+        [future, future, username])
+      assertEquals(HttpStatus.ACCEPTED, post(client, "/users/${username}/verification".toString(), [code: 'EMAILCODE']))
+      assertEquals(HttpStatus.ACCEPTED, post(client, "/users/${username}/password".toString(), [code: 'RESETCODE', password: 'new-password']))
+    } finally { client.close() }
+  }
 }

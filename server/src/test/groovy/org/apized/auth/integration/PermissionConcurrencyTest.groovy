@@ -6,6 +6,7 @@ import io.micronaut.context.annotation.Property
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
+import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.runtime.server.EmbeddedServer
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import io.micronaut.transaction.TransactionOperations
@@ -45,58 +46,130 @@ class PermissionConcurrencyTest {
     }
   }
 
-  @Test
-  void concurrentRoleGrantsPreserveBothPermissions() {
-    UUID roleId = UUID.randomUUID()
-    def admin = users.findByUsername('administrator@apized.org').orElseThrow()
-    String token = JWT.create().withIssuer('apized').withAudience('apized')
-      .withSubject(admin.id.toString()).withIssuedAt(new Date(System.currentTimeMillis() - 1000))
-      .withExpiresAt(new Date(System.currentTimeMillis() + 60000))
-      .sign(Algorithm.HMAC256('permission-race-test-secret'))
+  private Set<String> permissionsOf(String table, UUID id) {
+    transactions.executeRead { status ->
+      def statement = status.connection.prepareStatement("select permissions::text from \"${table}\" where id = ?")
+      try {
+        statement.setObject(1, id)
+        def result = statement.executeQuery()
+        try {
+          if (!result.next()) throw new AssertionError("${table} disappeared")
+          new groovy.json.JsonSlurper().parseText(result.getString(1)) as Set
+        } finally {
+          result.close()
+        }
+      } finally {
+        statement.close()
+      }
+    }
+  }
+
+  private List<HttpStatus> runConcurrently(UUID target, String token, List<Map> calls) {
     def executor = Executors.newFixedThreadPool(2)
+    race.target = target
+    race.barrier = new CyclicBarrier(2, { race.barrier = null } as Runnable)
     try {
-      execute('insert into role (id, version, name, permissions) values (?, 0, ?, cast(? as jsonb))',
-        [roleId, 'Concurrent permission test', '[]'])
-      race.target = roleId
-      race.barrier = new CyclicBarrier(2, { race.barrier = null } as Runnable)
-      def requests = ['auth.race.first', 'auth.race.second'].collect { permission ->
+      def futures = calls.collect { call ->
         executor.submit({ ->
           HttpClient client = HttpClient.create(server.URL)
           try {
-            try {
-              client.toBlocking().exchange(HttpRequest.POST("/roles/${roleId}/permissions/${permission}", '')
-                .header('Authorization', 'Bearer ' + token)).status()
-            } catch (io.micronaut.http.client.exceptions.HttpClientResponseException e) {
-              e.status
-            }
+            def request = call.method == 'POST'
+              ? HttpRequest.POST(call.path as String, '')
+              : HttpRequest.DELETE(call.path as String)
+            client.toBlocking().exchange(request.header('Authorization', 'Bearer ' + token)).status()
+          } catch (HttpClientResponseException e) {
+            e.status
           } finally {
             client.close()
           }
         } as java.util.concurrent.Callable<HttpStatus>)
       }
-      assertEquals([HttpStatus.ACCEPTED, HttpStatus.ACCEPTED], requests.collect { it.get(20, TimeUnit.SECONDS) })
-      def permissions = transactions.executeRead { status ->
-        def statement = status.connection.prepareStatement('select permissions::text from role where id = ?')
-        try {
-          statement.setObject(1, roleId)
-          def result = statement.executeQuery()
-          try {
-            if (!result.next()) throw new AssertionError('Role disappeared')
-            new groovy.json.JsonSlurper().parseText(result.getString(1)) as Set
-          } finally {
-            result.close()
-          }
-        } finally {
-          statement.close()
-        }
-      }
-      assertEquals(['auth.race.first', 'auth.race.second'] as Set, permissions)
+      futures.collect { it.get(20, TimeUnit.SECONDS) }
     } finally {
       race.barrier = null
       race.target = null
       executor.shutdownNow()
       executor.awaitTermination(15, TimeUnit.SECONDS)
+    }
+  }
+
+  private String adminToken() {
+    def admin = users.findByUsername('administrator@apized.org').orElseThrow()
+    JWT.create().withIssuer('apized').withAudience('apized')
+      .withSubject(admin.id.toString()).withIssuedAt(new Date(System.currentTimeMillis() - 1000))
+      .withExpiresAt(new Date(System.currentTimeMillis() + 60000))
+      .sign(Algorithm.HMAC256('permission-race-test-secret'))
+  }
+
+  @Test
+  void concurrentRoleGrantsPreserveBothPermissions() {
+    UUID roleId = UUID.randomUUID()
+    String token = adminToken()
+    try {
+      execute('insert into role (id, version, name, permissions) values (?, 0, ?, cast(? as jsonb))',
+        [roleId, 'Concurrent role grant', '[]'])
+      def statuses = runConcurrently(roleId, token, [
+        [method: 'POST', path: "/roles/${roleId}/permissions/auth.race.first"],
+        [method: 'POST', path: "/roles/${roleId}/permissions/auth.race.second"]
+      ])
+      assertEquals([HttpStatus.ACCEPTED, HttpStatus.ACCEPTED], statuses)
+      assertEquals(['auth.race.first', 'auth.race.second'] as Set, permissionsOf('role', roleId))
+    } finally {
       execute('delete from role where id = ?', [roleId])
+    }
+  }
+
+  @Test
+  void concurrentRoleRevokesRemoveBothPermissions() {
+    UUID roleId = UUID.randomUUID()
+    String token = adminToken()
+    try {
+      execute('insert into role (id, version, name, permissions) values (?, 0, ?, cast(? as jsonb))',
+        [roleId, 'Concurrent role revoke', '["auth.race.first", "auth.race.second"]'])
+      def statuses = runConcurrently(roleId, token, [
+        [method: 'DELETE', path: "/roles/${roleId}/permissions/auth.race.first"],
+        [method: 'DELETE', path: "/roles/${roleId}/permissions/auth.race.second"]
+      ])
+      assertEquals([HttpStatus.ACCEPTED, HttpStatus.ACCEPTED], statuses)
+      assertEquals([] as Set, permissionsOf('role', roleId))
+    } finally {
+      execute('delete from role where id = ?', [roleId])
+    }
+  }
+
+  @Test
+  void concurrentUserGrantsPreserveBothPermissions() {
+    UUID userId = UUID.randomUUID()
+    String token = adminToken()
+    try {
+      execute('insert into "user" (id, version, name, username, password, verified, permissions) values (?, 0, ?, ?, ?, true, cast(? as jsonb))',
+        [userId, 'Concurrent user grant', "race-${userId}@example.org".toString(), 'unused', '[]'])
+      def statuses = runConcurrently(userId, token, [
+        [method: 'POST', path: "/users/${userId}/permissions/auth.race.first"],
+        [method: 'POST', path: "/users/${userId}/permissions/auth.race.second"]
+      ])
+      assertEquals([HttpStatus.ACCEPTED, HttpStatus.ACCEPTED], statuses)
+      assertEquals(['auth.race.first', 'auth.race.second'] as Set, permissionsOf('user', userId))
+    } finally {
+      execute('delete from "user" where id = ?', [userId])
+    }
+  }
+
+  @Test
+  void concurrentUserRevokesRemoveBothPermissions() {
+    UUID userId = UUID.randomUUID()
+    String token = adminToken()
+    try {
+      execute('insert into "user" (id, version, name, username, password, verified, permissions) values (?, 0, ?, ?, ?, true, cast(? as jsonb))',
+        [userId, 'Concurrent user revoke', "race-${userId}@example.org".toString(), 'unused', '["auth.race.first", "auth.race.second"]'])
+      def statuses = runConcurrently(userId, token, [
+        [method: 'DELETE', path: "/users/${userId}/permissions/auth.race.first"],
+        [method: 'DELETE', path: "/users/${userId}/permissions/auth.race.second"]
+      ])
+      assertEquals([HttpStatus.ACCEPTED, HttpStatus.ACCEPTED], statuses)
+      assertEquals([] as Set, permissionsOf('user', userId))
+    } finally {
+      execute('delete from "user" where id = ?', [userId])
     }
   }
 }

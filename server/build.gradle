@@ -16,6 +16,8 @@ dependencies {
 
   testImplementation platform(libs.testcontainers.bom)
   testImplementation libs.cbor
+  // Version managed by the Micronaut Flyway BOM; lets tests drive migrations explicitly.
+  testImplementation 'org.flywaydb:flyway-core'
 }
 
 application {
