@@ -1,5 +1,6 @@
 package org.apized.auth.api.apikey;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
@@ -24,6 +25,7 @@ import java.util.UUID;
   audit = false,
   event = false
 )
+@Schema(name = "AuthApiKey")
 public class ApiKey extends BaseModel {
   @JsonIgnore
   @Owner(actions = {Action.LIST, Action.GET, Action.CREATE, Action.DELETE})

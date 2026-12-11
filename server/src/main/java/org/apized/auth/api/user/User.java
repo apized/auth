@@ -1,5 +1,6 @@
 package org.apized.auth.api.user;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.micronaut.data.annotation.TypeDef;
@@ -31,6 +32,7 @@ import java.util.List;
   operations = {Action.LIST, Action.GET, Action.CREATE, Action.UPDATE},
   extensions = {UserRepositoryExtension.class}
 )
+@Schema(name = "AuthUser")
 public class User extends BaseModel {
 
   /**

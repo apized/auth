@@ -1,5 +1,6 @@
 package org.apized.auth.api.passkey;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
@@ -28,6 +29,7 @@ import java.util.UUID;
   extensions = {PasskeyRepositoryExtension.class},
   mcp = false
 )
+@Schema(name = "AuthPasskey")
 public class Passkey extends BaseModel {
   @JsonIgnore
   @ManyToOne

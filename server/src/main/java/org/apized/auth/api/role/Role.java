@@ -1,5 +1,6 @@
 package org.apized.auth.api.role;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.micronaut.data.annotation.TypeDef;
@@ -19,6 +20,7 @@ import java.util.List;
 @Entity
 @NoArgsConstructor
 @Apized(extensions = {RoleRepositoryExtension.class})
+@Schema(name = "AuthRole")
 public class Role extends BaseModel {
   /**
    * The name of this role.
