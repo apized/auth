@@ -7,6 +7,7 @@ import groovy.json.JsonOutput
 import io.cucumber.datatable.DataTable
 import io.cucumber.java.BeforeAll
 import io.cucumber.java.en.And
+import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.restassured.response.Response
 import org.apized.test.integration.core.IntegrationConfig
@@ -17,6 +18,8 @@ import org.apized.test.integration.steps.AbstractSteps
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+import static org.junit.jupiter.api.Assertions.assertEquals
+import static org.junit.jupiter.api.Assertions.assertNotEquals
 import static org.junit.jupiter.api.Assertions.assertTrue
 
 class AuthSteps extends AbstractSteps {
@@ -113,6 +116,39 @@ class AuthSteps extends AbstractSteps {
     context.addResponse('token', true, "{\"jwt\": \"${builder.sign(algorithm)}\"}", alias)
   }
 
+  @When('^I verify the session for token ([^\\s]+)$')
+  void verifySessionForToken(String alias) {
+    String token = context.eval("\${${alias}.jwt}") as String
+    callSessionEndpoint(token)
+  }
+
+  @When('^I verify the session without a bearer token$')
+  void verifySessionWithoutBearer() {
+    callSessionEndpoint(null)
+  }
+
+  /**
+   * Uses a bare client so the runner's debug user header cannot mask credential handling.
+   */
+  private void callSessionEndpoint(String token) {
+    def spec = io.restassured.specification.SpecificationQuerier.query(testRunner.getClient(context))
+    URI base = URI.create(spec.baseUri)
+    URI address = new URI(base.scheme, null, base.host, spec.port, null, null, null)
+    def client = io.micronaut.http.client.HttpClient.create(address.toURL())
+    try {
+      def request = io.micronaut.http.HttpRequest.GET('/tokens/self')
+      if (token != null) request.header('Authorization', 'Bearer ' + token)
+      try {
+        def response = client.toBlocking().exchange(request, String)
+        context.addResponse('token', (response.status().code / 100 as int) == 2, response.body() ?: '', null)
+      } catch (io.micronaut.http.client.exceptions.HttpClientResponseException e) {
+        context.addResponse('token', false, e.response.body() as String ?: '', null)
+      }
+    } finally {
+      client.close()
+    }
+  }
+
   @And('^I redeem the token ([^\\s]+)$')
   void redeemToken(String token) {
     Response response = testRunner.getClient(context)
@@ -170,6 +206,33 @@ class AuthSteps extends AbstractSteps {
         .body()
         .get(context.eval("/integration/users/$userId/emailVerificationCode").toString())
       context.responses[ alias ] = response.asString()
+    })
+  }
+
+  @And('^I expire the verification code for ([^\\s]+) as (expired|legacy)$')
+  void expireVerificationCode(String user, String mode) {
+    executeAs('administrator', () -> {
+      String userId = testRunner.getUserId(user)
+      Response response = testRunner.getClient(context)
+        .get(context.eval("/integration/users/$userId/expireVerificationCode/$mode").toString())
+      assertEquals(200, response.statusCode(), "could not age the verification code: ${response.asString()}")
+    })
+  }
+
+  @Then('^the verification code for ([^\\s]+) is (unchanged|different) from ([^\\s]+)$')
+  void compareVerificationCode(String user, String expectation, String previousAlias) {
+    executeAs('administrator', () -> {
+      String userId = testRunner.getUserId(user)
+      String current = testRunner.getClient(context)
+        .body()
+        .get(context.eval("/integration/users/$userId/emailVerificationCode").toString())
+        .asString()
+      String previous = context.responses[ previousAlias ]?.toString()
+      if (expectation == 'unchanged') {
+        assertEquals(previous, current, 'the verification code should not have been replaced')
+      } else {
+        assertNotEquals(previous, current, 'the verification code should have been replaced')
+      }
     })
   }
 

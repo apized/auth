@@ -21,6 +21,7 @@ import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
 import jakarta.inject.Inject
 import org.apized.auth.api.user.User
+import org.apized.auth.api.user.UserRepository
 import org.apized.auth.api.user.UserService
 import org.apized.micronaut.test.integration.MicronautTestController
 
@@ -33,10 +34,26 @@ class TestController extends MicronautTestController {
   @Inject
   UserService userService
 
+  @Inject
+  UserRepository userRepository
+
   @Get('/users/{userId}/emailVerificationCode')
   HttpResponse<String> getEmailVerificationCode(UUID userId) {
     User user = userService.get(userId)
     HttpResponse.ok(user.getEmailVerificationCode())
+  }
+
+  /**
+   * Ages or clears a verification code without going through UserService, because the
+   * service behaviour regenerates the code and its expiry on every update.
+   */
+  @Get('/users/{userId}/expireVerificationCode/{mode}')
+  HttpResponse<String> expireVerificationCode(UUID userId, String mode) {
+    User user = userRepository.get(userId).orElseThrow()
+    user.setEmailVerificationExpiresAt(mode == 'legacy' ? null : java.time.Instant.now().minusSeconds(60))
+    user._getModelMetadata().getTouched().add("emailVerificationExpiresAt")
+    userRepository.update(user)
+    HttpResponse.ok('expired')
   }
 
   @Get('/users/{userId}/passwordResetCode')
