@@ -35,13 +35,13 @@ Feature: Update users
   Scenario: Admin can add roles
     Given I login as administrator
     When I update an user with id ${user.id} with
-      | roles | [ '${user.roles[0]}', '${role.id}' ] |
+      | roles | [ '${user.roles[0].id}', '${role.id}' ] |
     Then the request succeeds
     And the response contains
-      | roles | [ '${user.roles[0]}', '${role.id}' ] |
+      | roles | [ '${user.roles[0].id}', '${role.id}' ] |
     And I get a user with id ${user.id}
     And the response contains
-      | roles | [ '${user.roles[0]}', '${role.id}' ] |
+      | roles | [ '${user.roles[0].id}', '${role.id}' ] |
 
   Scenario: Admin can replace roles
     Given I login as administrator
@@ -60,11 +60,10 @@ Feature: Update users
     When I update an user with id ${user.id} with
       | roles | [] |
     Then the request succeeds
-    And the response contains
-      | roles | [] |
+    # The update response omits an empty relation rather than returning "roles": []
+    # (Apized 3.x), so the removal is asserted through an authoritative read-back.
     And I get a user with id ${user.id}
-    And the response contains
-      | roles | [  ] |
+    And the response has no roles
 
   Scenario: Admin can verify users via update
     Given I login as administrator

@@ -12,7 +12,7 @@ Feature: Delete roles
       | name | empty role |
     And I login as administrator
     And I update a user with id ${user.id} with
-      | roles | [ '${user.roles[0]}', '${role.id}' ] |
+      | roles | [ '${user.roles[0].id}', '${role.id}' ] |
 
   Scenario: Admin can delete empty roles
     Given I login as administrator
