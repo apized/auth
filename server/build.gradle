@@ -37,11 +37,11 @@ dockerBuildNative {
 
 dockerfile {
   baseImage("alpine:3.23")
-  runCommand('apk --no-cache add openjdk21')
+  runCommand('apk --no-cache add openjdk25')
 }
 
 dockerfileNative {
-  setGraalImage("ghcr.io/graalvm/native-image-community:21")
+  setGraalImage("ghcr.io/graalvm/native-image-community:25")
   baseImage('alpine:3.23')
   runCommand('apk add gcompat libstdc++')
 }
