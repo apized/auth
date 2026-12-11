@@ -75,12 +75,18 @@ public class PasskeyController {
 
   @Post("/challenges/register")
   @Operation(operationId = "PasskeyRegisterChallenge", tags = {"Passkey"}, summary = "Start passkey registration", description = "Returns a WebAuthn creation challenge. Pass the 'options' field to navigator.credentials.create().", security = @SecurityRequirement(name = "bearerAuth"))
-  public Map<String, Object> registerChallenge() {
+  public PasskeyChallenges.RegistrationChallenge registerChallenge() throws IOException {
     Challenge challenge = new Challenge();
     challenge.setType(ChallengeType.REGISTRATION);
     challenge._getModelMetadata().getTouched().add("type");
     Challenge created = challengeService.create(challenge);
-    return Map.of("challengeId", created.getId(), "options", created.getOptions());
+    return new PasskeyChallenges.RegistrationChallenge(
+      created.getId(),
+      objectMapper.readValue(
+        objectMapper.writeValueAsString(created.getOptions()),
+        PasskeyChallenges.RegistrationOptions.class
+      )
+    );
   }
 
   @SuppressWarnings("unchecked")
@@ -96,7 +102,7 @@ public class PasskeyController {
 
   @Post(value = "/challenges/authentication", consumes = MediaType.ALL)
   @Operation(operationId = "PasskeyAuthenticationChallenge", tags = {"Passkey"}, summary = "Start passkey authentication", description = "Returns a WebAuthn assertion challenge. Pass the 'options' field to navigator.credentials.get().")
-  public Map<String, Object> authenticationChallenge(@Nullable @Body String body) throws IOException {
+  public PasskeyChallenges.AuthenticationChallenge authenticationChallenge(@Nullable @Body String body) throws IOException {
     Challenge challenge = new Challenge();
     challenge.setType(ChallengeType.AUTHENTICATION);
     if (body != null && !body.isBlank()) {
@@ -107,7 +113,13 @@ public class PasskeyController {
     }
     challenge._getModelMetadata().getTouched().add("type");
     Challenge created = challengeService.create(challenge);
-    return Map.of("challengeId", created.getId(), "options", created.getOptions());
+    return new PasskeyChallenges.AuthenticationChallenge(
+      created.getId(),
+      objectMapper.readValue(
+        objectMapper.writeValueAsString(created.getOptions()),
+        PasskeyChallenges.AuthenticationOptions.class
+      )
+    );
   }
 
   @Post("/authentication")
